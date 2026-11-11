@@ -18,7 +18,7 @@ def create_dance_events() -> list[DanceEvent]:
             starts_at=start_time,
             ends_at=end_time,
             name="Passion Latina",
-            price_euro_cent=1000,
+            price_euro_cent=1300,
             description="Fleischmarkt 3-5, 1010 Wien\nTanzvergnügen pur mit Dimitar Stefanin und Alexandra Scheriau. "
             "Intensive einstündige Übungseinheiten mit Fokus auf Latin. "
             "Persönliche Betreuung und individuelles Feedback in 10-minütigen Einheiten.",
@@ -35,7 +35,7 @@ def create_dance_events() -> list[DanceEvent]:
             starts_at=start_time,
             ends_at=end_time,
             name="Ballroom Excellence",
-            price_euro_cent=1000,
+            price_euro_cent=1300,
             description="Fleischmarkt 3-5, 1010 Wien\nTanzvergnügen pur mit Dimitar Stefanin und Alexandra Scheriau. "
             "Intensive einstündige Übungseinheiten mit Fokus auf Standardtanz. "
             "Persönliche Betreuung und individuelles Feedback in 10-minütigen Einheiten.",

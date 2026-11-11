@@ -69,7 +69,7 @@ docker build -t dancetime .
 docker run -p 5000:5000 dancetime
 ```
 
-The service should now be available at http://localhost:5000
+The service should now be available at http://localhost:5000.
 Note that the container needs some time to build the page, but you can cache the output 
 between runs by mounting a volume on `/app/dist`.
 
