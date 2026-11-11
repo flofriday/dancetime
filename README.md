@@ -14,7 +14,7 @@ crawls all of them normalizes them into a uniform format and outputs them as
 html, csv, json and as iCalendar to embed in your calendar.
 
 At the moment it downloads from:
-- [Ballsaal (Kraml)](https://www.ballsaal.at/termine_tickets/?no_cache=1)
+- [Ballsaal (Kraml)](https://www.ballsaal.at/termine/)
 - [Chris](https://www.tanzschulechris.at/perfektionen/tanzcafe_wien_1)
 - [Dance4Fun](https://danceforfun.at/termine/)
 - [Dorner](https://tanzdorner.at/#perfektion)

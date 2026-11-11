@@ -68,10 +68,11 @@ def add_fine_detail_new(event: DanceEvent, soup: BeautifulSoup) -> DanceEvent:
     price_texts = [text for d in price_divs if "€" in (text := d.text)]
 
     for price_text in price_texts:
-        m = re.search(r"(\d+),(\d{2}) €", price_text)
+        # Prices show up in different formats: "10,00 €", "€ 10,00" or "€ 10,-"
+        m = re.search(r"(\d+)(?:,(\d{2})|,-)", price_text.replace("€", " "))
         if m is None:
             continue
-        price = int(m.groups(0)[0]) * 100 + int(m.groups(0)[1])
+        price = int(m.group(1)) * 100 + int(m.group(2) or 0)
 
         if event.price_euro_cent is None or event.price_euro_cent > price:
             event.price_euro_cent = price
@@ -115,23 +116,24 @@ def add_fine_detail_old(event: DanceEvent, soup: BeautifulSoup) -> DanceEvent:
 # For ballsaal.at we need to download and parse html. This is more tedious than
 # a JSON API but at least the format is very consistent.
 def download_ballsaal() -> list[DanceEvent]:
-    response = requests.get(
-        "https://www.ballsaal.at/termine_tickets/?no_cache=1", timeout=10
-    )
+    response = requests.get("https://www.ballsaal.at/termine/?no_cache=1", timeout=10)
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, features="html.parser")
-    event_items = soup.find_all(class_="event")
+    event_items = soup.find_all(class_="nc-event")
 
     events = []
     for event in event_items:
-        name = event.find(class_="name").text
-        name = clean_name(name)
-        description = event.find(class_="short-description").text
-        date_string = " ".join(event.find(class_="date").text.split())
-        url = event.find(class_="button")["href"]
+        img = event.find("img")
+        name = img["alt"] if img else event.find(class_="nc-cat").text
+        name = clean_name(name.strip())
+        description = event.find(class_="nc-desc").text
+        date_string = " ".join(event.find(class_="nc-date").text.split())
+        url = event.find(class_="nc-btn")["href"]
 
-        date = datetime.strptime(date_string[4:], "%d.%m.%Y, %H:%M Uhr")
+        # Strip the weekday prefix, e.g. "Fr., " or "Fr. "
+        date_string = re.sub(r"^[A-Za-zäöüÄÖÜ]+\.?,?\s+", "", date_string)
+        date = datetime.strptime(date_string, "%d.%m.%Y, %H:%M Uhr")
         events.append(
             DanceEvent(
                 starts_at=date,
