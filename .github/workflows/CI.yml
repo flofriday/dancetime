@@ -25,3 +25,6 @@ jobs:
 
       - name: Formatting
         run: uv run ruff format --check
+
+      - name: Monitoring tests
+        run: uv run python -m unittest discover -s tests

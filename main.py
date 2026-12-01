@@ -5,6 +5,7 @@ import csv
 import html
 import inspect
 import json
+import logging
 import os
 import shutil
 import sys
@@ -14,6 +15,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import icalendar
+import sentry_sdk
 from icalendar.prop import vText
 from jinja2 import Template, select_autoescape
 from requests.exceptions import ConnectionError, HTTPError
@@ -26,6 +28,7 @@ from dorner import download_dorner
 from event import DanceEvent
 from immervoll import download_immervoll
 from kopetzky import download_kopetzky
+from monitoring import crawl_monitor, init_sentry
 from muehlsiegl import download_muehlsiegl
 from rueff import download_rueff
 from schwebach import download_schwebach
@@ -34,6 +37,8 @@ from strobl import download_strobl
 from svabek import download_svabek
 from wagner import download_wagner
 from watzek import download_watzek
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -76,7 +81,12 @@ def download_events() -> tuple[list[DanceEvent], MetaData]:
         for result in concurrent.futures.as_completed(results):
             try:
                 new_events = result.result()
-                print(
+                sentry_sdk.metrics.gauge(
+                    "dancetime.events.crawled",
+                    len(new_events),
+                    attributes={"school": name_map[result]},
+                )
+                logger.info(
                     f"Downloaded {(name_map[result])} \tin {(datetime.now() - crawled_at).total_seconds():.2f}s \t({len(new_events):02d} events)"
                 )
                 events += new_events
@@ -84,19 +94,19 @@ def download_events() -> tuple[list[DanceEvent], MetaData]:
                 status = e.response.status_code
                 url = e.request.url
                 message = f"Got {status} from {url}"
-                print("🔥 " + message)
+                logger.exception("🔥 %s", message, extra={"school": name_map[result]})
                 error_messages.append(message)
 
             except ConnectionError as e:
                 message = f"Failed to connect to {e.request.url}"
-                print("🔥 " + message)
+                logger.exception("🔥 %s", message, extra={"school": name_map[result]})
                 error_messages.append(message)
 
             except Exception as e:
                 line_no, file_name = inspect.trace()[-1][2:4]
                 exc_type, _, _exc_tb = sys.exc_info()
                 message = f"{exc_type.__name__} in {file_name}:{line_no}: {str(e)}"
-                print("🔥 " + message)
+                logger.exception("🔥 %s", message, extra={"school": name_map[result]})
                 error_messages.append(message)
 
     metadata = MetaData(
@@ -296,12 +306,21 @@ def main():
             shutil.copy(file, os.path.join(args.output, file))
 
     write_html(events, metadata, args.output)
+    sentry_sdk.metrics.gauge("dancetime.events.generated", metadata.count)
 
     # Write final statistics
-    print(
+    logger.info(
         f"Created {metadata.count} events in {metadata.duration.total_seconds():.2f}s. 💃✨"
     )
 
 
 if __name__ == "__main__":
-    main()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    init_sentry()
+    with (
+        crawl_monitor(),
+        sentry_sdk.start_span(
+            name="Generate dance events", attributes={"sentry.op": "task"}
+        ),
+    ):
+        main()

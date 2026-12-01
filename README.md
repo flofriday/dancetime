@@ -73,6 +73,28 @@ The service should now be available at http://localhost:5000.
 Note that the container needs some time to build the page, but you can cache the output 
 between runs by mounting a volume on `/app/dist`.
 
+## Sentry monitoring
+
+The crawler sends errors (including caught exceptions), logs, traces and event
+counts to Sentry. Monitoring is disabled without `SENTRY_DSN`. To enable it locally:
+
+```bash
+cp .env.sentry.example .env.sentry
+uv run --env-file .env.sentry main.py
+```
+
+For production:
+
+```bash
+docker build -t dancetime .
+docker run -p 5000:5000 --env-file .env.sentry -e SENTRY_ENVIRONMENT=production dancetime
+```
+
+Add `-e SENTRY_CRON_MONITOR=1` to create and enable the hourly crawl monitor.
+Traces are sampled at 100% locally and 10% in production. The gauges
+`dancetime.events.crawled` (per `school`, before date filtering) and
+`dancetime.events.generated` (total output) track event counts per run.
+
 ## Contributing
 
 Contributions are very welcome. At the moment I only ask you to use [ruff](https://docs.astral.sh/ruff/) to

@@ -28,6 +28,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 # System packages: nginx for hosting, supervisor to run multiple processes,
 # ca-certificates so the crawler can reach HTTPS sources.
 ENV TZ=Europe/Vienna
+ENV SENTRY_ENVIRONMENT=production
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
