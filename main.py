@@ -278,8 +278,25 @@ def main():
         default=".",
         help="folder into which the outputs should be written.",
     )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="print Sentry environment settings and enable SDK debug logging.",
+    )
     args = parser.parse_args()
 
+    init_sentry(verbose=args.verbose)
+    with (
+        crawl_monitor(),
+        sentry_sdk.start_span(
+            name="Generate dance events", attributes={"sentry.op": "task"}
+        ),
+    ):
+        generate_outputs(args.output)
+
+
+def generate_outputs(output):
     events, metadata = download_events()
 
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -288,9 +305,9 @@ def main():
     events = sorted(events, key=lambda e: e.starts_at)
 
     # Create a couple of data files
-    write_json(events, metadata, args.output)
-    write_csv(events, metadata, args.output)
-    write_ics(events, metadata, args.output)
+    write_json(events, metadata, output)
+    write_csv(events, metadata, output)
+    write_ics(events, metadata, output)
 
     # Create the Webpage which needs some static files
     static_files = [
@@ -303,9 +320,9 @@ def main():
 
     with contextlib.suppress(shutil.SameFileError):
         for file in static_files:
-            shutil.copy(file, os.path.join(args.output, file))
+            shutil.copy(file, os.path.join(output, file))
 
-    write_html(events, metadata, args.output)
+    write_html(events, metadata, output)
     sentry_sdk.metrics.gauge("dancetime.events.generated", metadata.count)
 
     # Write final statistics
@@ -316,11 +333,4 @@ def main():
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    init_sentry()
-    with (
-        crawl_monitor(),
-        sentry_sdk.start_span(
-            name="Generate dance events", attributes={"sentry.op": "task"}
-        ),
-    ):
-        main()
+    main()

@@ -49,13 +49,14 @@ css.
 ## Usage
 
 ```
-usage: DanceTime [-h] [--output OUTPUT]
+usage: DanceTime [-h] [--output OUTPUT] [-v]
 
-Aggregate dance envents and compile them into multiple formats.
+Aggregate dance events and compile them into multiple formats.
 
 options:
   -h, --help       show this help message and exit
   --output OUTPUT  folder into which the outputs should be written.
+  -v, --verbose    print Sentry environment settings and enable SDK debug logging.
 ```
 
 ## How we deploy
@@ -94,6 +95,8 @@ Add `-e SENTRY_CRON_MONITOR=1` to create and enable the hourly crawl monitor.
 Traces are sampled at 100% locally and 10% in production. The gauges
 `dancetime.events.crawled` (per `school`, before date filtering) and
 `dancetime.events.generated` (total output) track event counts per run.
+Use `--verbose` to print the Sentry environment settings and SDK debug output;
+Docker enables it for both the initial crawl and hourly runs.
 
 ## Contributing
 

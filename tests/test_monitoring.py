@@ -130,6 +130,8 @@ class MonitoringTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as output,
             patch("sys.argv", ["main.py", "--output", output]),
+            patch.object(main, "init_sentry"),
+            patch.object(main, "crawl_monitor", return_value=contextlib.nullcontext()),
             patch.object(main, "download_events", return_value=(events, metadata)),
             patch.object(main.shutil, "copy"),
             patch.object(sentry_sdk.metrics, "gauge") as gauge,
@@ -148,6 +150,71 @@ class MonitoringTests(unittest.TestCase):
             ):
                 main.main()
             gauge.assert_not_called()
+
+    def test_verbose_reports_missing_settings_when_monitoring_is_disabled(self):
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(sentry_sdk, "init") as init,
+            self.assertLogs(monitoring.logger, level=logging.INFO) as logs,
+        ):
+            monitoring.init_sentry(verbose=True)
+        init.assert_not_called()
+        for name in (
+            "SENTRY_DSN",
+            "SENTRY_ENVIRONMENT",
+            "SENTRY_CRON_MONITOR",
+            "SENTRY_DEBUG",
+        ):
+            self.assertIn(f"{name}=<unset>", "\n".join(logs.output))
+        self.assertIn("Sentry monitoring disabled", logs.output[-1])
+
+    def test_verbose_prints_settings_and_overrides_debug_environment(self):
+        env = {
+            "SENTRY_DSN": "https://key@example.com/1",
+            "SENTRY_ENVIRONMENT": "production",
+            "SENTRY_CRON_MONITOR": "1",
+            "SENTRY_DEBUG": "false",
+        }
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(sentry_sdk, "init") as init,
+            self.assertLogs(monitoring.logger, level=logging.INFO) as logs,
+        ):
+            monitoring.init_sentry(verbose=True)
+        for name, value in env.items():
+            self.assertIn(f"{name}={value}", "\n".join(logs.output))
+        self.assertTrue(init.call_args.kwargs["debug"])
+        self.assertIn("Sentry monitoring initialized", logs.output[-1])
+
+    def test_verbose_cli_initializes_monitoring_before_crawling(self):
+        for flag in ("--verbose", "-v"):
+            with self.subTest(flag=flag):
+                calls = []
+                with (
+                    patch("sys.argv", ["main.py", flag, "--output", "dist"]),
+                    patch.object(
+                        main,
+                        "init_sentry",
+                        side_effect=lambda verbose, calls=calls: calls.append(
+                            ("init", verbose)
+                        ),
+                    ),
+                    patch.object(
+                        main, "crawl_monitor", return_value=contextlib.nullcontext()
+                    ),
+                    patch.object(
+                        sentry_sdk, "start_span", return_value=contextlib.nullcontext()
+                    ),
+                    patch.object(
+                        main,
+                        "generate_outputs",
+                        side_effect=lambda output, calls=calls: calls.append(
+                            ("generate", output)
+                        ),
+                    ),
+                ):
+                    main.main()
+                self.assertEqual(calls, [("init", True), ("generate", "dist")])
 
     def test_no_dsn_leaves_monitoring_disabled(self):
         with (
