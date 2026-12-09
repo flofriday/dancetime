@@ -81,7 +81,11 @@ def download_chris_event(url: str) -> DanceEvent | None:
 
     try:
         end_hour, end_minute = parse_time(soup.find(class_="event-endtime").text)
-        ends_at = base_date.replace(hour=int(end_hour), minute=int(end_minute))
+        if end_hour == 24 and end_minute == 0:
+            # The site uses 24:00 for midnight at the end of the event's date.
+            ends_at = base_date + timedelta(days=1)
+        else:
+            ends_at = base_date.replace(hour=end_hour, minute=end_minute)
         if ends_at < starts_at:
             ends_at += timedelta(days=1)
     except AttributeError:

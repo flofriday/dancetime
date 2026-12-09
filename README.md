@@ -95,8 +95,8 @@ Add `-e SENTRY_CRON_MONITOR=1` to create and enable the hourly crawl monitor.
 Traces are sampled at 100% locally and 10% in production. The gauges
 `dancetime.events.crawled` (per `school`, before date filtering) and
 `dancetime.events.generated` (total output) track event counts per run.
-Use `--verbose` to print the Sentry environment settings and SDK debug output;
-Docker enables it for both the initial crawl and hourly runs.
+Use `--verbose` to print the Sentry environment settings and SDK debug output
+when troubleshooting.
 
 ## Contributing
 
