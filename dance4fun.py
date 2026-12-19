@@ -1,4 +1,5 @@
 import concurrent.futures
+from contextlib import suppress
 from datetime import datetime
 
 import requests
@@ -45,23 +46,16 @@ def download_dance4fun_page(page: int) -> list[DanceEvent]:
 
 
 def download_dance4fun() -> list[DanceEvent]:
-    max_pages = 100  # Adjust this value if we want less events FIXME
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-        future_to_page = {
-            executor.submit(download_dance4fun_page, page): page
-            for page in range(max_pages)
-        }
+    # Dance4Fun returns one day per page. Fetch all 100 days concurrently.
+    days = 100
+    with concurrent.futures.ThreadPoolExecutor(max_workers=days) as executor:
+        futures = [
+            executor.submit(download_dance4fun_page, page) for page in range(days)
+        ]
         all_events = []
 
-        for future in concurrent.futures.as_completed(future_to_page):
-            page = future_to_page[future]
-            try:
-                events = future.result()
-                all_events.extend(events)
-                if page >= max_pages - 1:
-                    break
-            except Exception:
-                pass
+        for future in concurrent.futures.as_completed(futures):
+            with suppress(Exception):
+                all_events.extend(future.result())
 
     return all_events
