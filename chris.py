@@ -63,8 +63,13 @@ def parse_time(text: str) -> tuple[int, int]:
 
 
 def download_chris_event(url: str) -> DanceEvent | None:
-    response = requests.get(url, timeout=10)
-    response.raise_for_status()
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+    except requests.RequestException:
+        # The overview sometimes links to events that don't exist. Skip any
+        # event we can't download so we can still show the others.
+        return None
 
     soup = BeautifulSoup(response.text, features="html.parser")
 
